@@ -591,7 +591,7 @@ async function initializePlatform() {
     } else {
         let needsMigration = false;
 
-        // Only initialize missing settings fields — never overwrite existing admin values
+        // Only initialize missing or corrupted settings fields — never overwrite valid admin values
         if (!config.settings) {
             config.settings = {
                 currency: '₦',
@@ -609,24 +609,24 @@ async function initializePlatform() {
             needsMigration = true;
         } else {
             let settingsUpdated = false;
-            if (config.settings.currency === undefined || config.settings.currency === null || config.settings.currency === '') {
+            if (config.settings.currency === undefined || config.settings.currency === null || String(config.settings.currency).trim() === '') {
                 config.settings.currency = '₦';
                 settingsUpdated = true;
             }
-            if (config.settings.minRecharge === undefined || config.settings.minRecharge === null) {
+            if (config.settings.minRecharge === undefined || config.settings.minRecharge === null || !Number.isFinite(Number(config.settings.minRecharge))) {
                 config.settings.minRecharge = 1000;
                 settingsUpdated = true;
             }
-            if (config.settings.maxRecharge === undefined || config.settings.maxRecharge === null) {
+            if (config.settings.maxRecharge === undefined || config.settings.maxRecharge === null || !Number.isFinite(Number(config.settings.maxRecharge))) {
                 config.settings.maxRecharge = 3000;
                 settingsUpdated = true;
             }
-            if (config.settings.minWithdrawal === undefined || config.settings.minWithdrawal === null) {
+            if (config.settings.minWithdrawal === undefined || config.settings.minWithdrawal === null || !Number.isFinite(Number(config.settings.minWithdrawal))) {
                 config.settings.minWithdrawal = 1000;
                 settingsUpdated = true;
                 console.log('✅ Migrated settings with minWithdrawal default (₦1000).');
             }
-            if (config.settings.regBonus === undefined || config.settings.regBonus === null) {
+            if (config.settings.regBonus === undefined || config.settings.regBonus === null || !Number.isFinite(Number(config.settings.regBonus))) {
                 config.settings.regBonus = 0;
                 settingsUpdated = true;
             }
@@ -844,8 +844,45 @@ function formatTransaction(t) {
     };
 }
 
+function finiteOrDefault(val, fallback) {
+    if (val === undefined || val === null || val === '') return fallback;
+    const num = Number(val);
+    return Number.isFinite(num) ? num : fallback;
+}
+
+function normalizePlatformSettings(rawSettings = {}) {
+    const s = rawSettings || {};
+    const bank = s.bankDetails || {};
+    return {
+        currency: (s.currency !== undefined && s.currency !== null && String(s.currency).trim() !== '') ? String(s.currency).trim() : '₦',
+        minRecharge: finiteOrDefault(s.minRecharge, 1000),
+        maxRecharge: finiteOrDefault(s.maxRecharge, 3000),
+        minWithdrawal: finiteOrDefault(s.minWithdrawal, 1000),
+        regBonus: finiteOrDefault(s.regBonus, 0),
+        instantRechargeApproval: Boolean(s.instantRechargeApproval ?? false),
+        maintenanceMode: Boolean(s.maintenanceMode ?? false),
+        enableConfetti: Boolean(s.enableConfetti ?? true),
+        soundEnabled: Boolean(s.soundEnabled ?? true),
+        bankDetails: {
+            bankName: bank.bankName !== undefined && bank.bankName !== null ? String(bank.bankName) : 'Moniepoint MFB',
+            accountNumber: bank.accountNumber !== undefined && bank.accountNumber !== null ? String(bank.accountNumber) : '1234567890',
+            accountName: bank.accountName !== undefined && bank.accountName !== null ? String(bank.accountName) : 'LuckyVault Gaming'
+        }
+    };
+}
+
+function normalizeReferralConfig(rawReferral = {}) {
+    const r = rawReferral || {};
+    return {
+        available: Boolean(r.available ?? true),
+        level1Percent: finiteOrDefault(r.level1Percent, 10),
+        level2Percent: finiteOrDefault(r.level2Percent, 3),
+        level3Percent: finiteOrDefault(r.level3Percent, 1)
+    };
+}
+
 async function distributeReferralCommission(userId, amount) {
-    const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean();
+    const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
     if (!config || !config.referralConfig || !config.referralConfig.available) return;
 
     const user = await User.findOne({ userId });
@@ -941,7 +978,7 @@ async function creditRechargeTransaction(txRef) {
 }
 
 async function buildUserState(userDoc) {
-    const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean();
+    const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
     const isAdmin = userDoc.role === 'admin';
 
     const txQuery = isAdmin ? {} : { userId: userDoc.userId };
@@ -966,8 +1003,8 @@ async function buildUserState(userDoc) {
     }
 
     return {
-        settings: config.settings,
-        referralConfig: config.referralConfig || { available: true, level1Percent: 10, level2Percent: 3, level3Percent: 1 },
+        settings: normalizePlatformSettings(config?.settings),
+        referralConfig: normalizeReferralConfig(config?.referralConfig),
         currentUser: {
             id: userDoc.userId,
             name: userDoc.name,
@@ -1031,11 +1068,11 @@ async function buildUserState(userDoc) {
 
 app.get('/api/public/config', async (req, res) => {
     try {
-        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean();
+        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
         const activePlans = await InvestmentPlan.find({ isActive: true }).sort({ cost: 1 }).lean();
         res.json({
-            settings: config.settings,
-            referralConfig: config.referralConfig || { available: true, level1Percent: 10, level2Percent: 3, level3Percent: 1 },
+            settings: normalizePlatformSettings(config?.settings),
+            referralConfig: normalizeReferralConfig(config?.referralConfig),
             wheelConfig: config.wheelConfig,
             slotConfig: config.slotConfig || { available: true, spinCost: 250.00, payouts: getReferenceSlotPayouts() },
             mysteryConfig: config.mysteryConfig,
@@ -1208,11 +1245,12 @@ app.post('/api/wallet/recharge', requireAuth, async (req, res) => {
     try {
         const { amount } = req.body;
         const num = Number(amount);
-        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' });
+        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
+        const activeSettings = normalizePlatformSettings(config?.settings);
 
-        if (!Number.isFinite(num) || num < config.settings.minRecharge || num > config.settings.maxRecharge) {
+        if (!Number.isFinite(num) || num < activeSettings.minRecharge || num > activeSettings.maxRecharge) {
             return res.status(400).json({
-                message: `Recharge amount must be between ${config.settings.currency}${config.settings.minRecharge} and ${config.settings.currency}${config.settings.maxRecharge}.`
+                message: `Recharge amount must be between ${activeSettings.currency}${activeSettings.minRecharge} and ${activeSettings.currency}${activeSettings.maxRecharge}.`
             });
         }
 
@@ -1465,11 +1503,12 @@ app.put('/api/user/bank-details', requireAuth, async (req, res) => {
 app.post('/api/wallet/withdraw', requireAuth, async (req, res) => {
     try {
         const amount = Number(req.body.amount);
-        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' });
-        const minWithdrawal = Number(config.settings.minWithdrawal ?? 1000);
+        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
+        const activeSettings = normalizePlatformSettings(config?.settings);
+        const minWithdrawal = Number(activeSettings.minWithdrawal ?? 1000);
 
         if (!Number.isFinite(amount) || amount < minWithdrawal) {
-            return res.status(400).json({ message: `Minimum withdrawal is ${config.settings.currency}${minWithdrawal.toFixed(2)}.` });
+            return res.status(400).json({ message: `Minimum withdrawal is ${activeSettings.currency}${minWithdrawal.toFixed(2)}.` });
         }
         if (Number(req.user.balance) < amount) {
             return res.status(400).json({ message: 'Insufficient wallet balance for this withdrawal.' });
@@ -1521,9 +1560,10 @@ app.post('/api/wallet/withdraw', requireAuth, async (req, res) => {
 app.post('/api/investments/purchase', requireAuth, async (req, res) => {
     try {
         const { planId } = req.body;
-        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean();
+        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
+        const activeSettings = normalizePlatformSettings(config?.settings);
 
-        if (config.settings.maintenanceMode) {
+        if (activeSettings.maintenanceMode) {
             return res.status(403).json({ message: 'Platform is currently paused for maintenance.' });
         }
 
@@ -1533,7 +1573,7 @@ app.post('/api/investments/purchase', requireAuth, async (req, res) => {
         }
 
         if (Number(req.user.balance) < plan.cost) {
-            return res.status(400).json({ message: `Insufficient wallet balance. Plan requires ${config.settings.currency}${plan.cost.toFixed(2)}.` });
+            return res.status(400).json({ message: `Insufficient wallet balance. Plan requires ${activeSettings.currency}${plan.cost.toFixed(2)}.` });
         }
 
         const updatedUser = await User.findOneAndUpdate(
@@ -1543,7 +1583,7 @@ app.post('/api/investments/purchase', requireAuth, async (req, res) => {
         );
 
         if (!updatedUser) {
-            return res.status(400).json({ message: `Insufficient wallet balance. Plan requires ${config.settings.currency}${plan.cost.toFixed(2)}.` });
+            return res.status(400).json({ message: `Insufficient wallet balance. Plan requires ${activeSettings.currency}${plan.cost.toFixed(2)}.` });
         }
 
         const maturityDate = new Date();
@@ -2310,46 +2350,107 @@ app.patch('/api/admin/prizes/:txId/status', requireAuth, requireAdmin, async (re
 app.put('/api/admin/settings', requireAuth, requireAdmin, async (req, res) => {
     try {
         const { settings, referralConfig } = req.body;
-        const config = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' });
+        const currentConfig = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
+        if (!currentConfig) {
+            return res.status(404).json({ message: 'Platform configuration not found.' });
+        }
 
-        if (settings) {
-            // Assign fields individually so Mongoose accurately tracks and persists changes
-            if (settings.currency !== undefined) config.settings.currency = String(settings.currency).trim();
-            if (settings.minRecharge !== undefined) config.settings.minRecharge = Math.max(0, Number(settings.minRecharge));
-            if (settings.maxRecharge !== undefined) config.settings.maxRecharge = Math.max(0, Number(settings.maxRecharge));
-            if (settings.minWithdrawal !== undefined) config.settings.minWithdrawal = Math.max(0, Number(settings.minWithdrawal));
-            if (settings.regBonus !== undefined) config.settings.regBonus = Math.max(0, Number(settings.regBonus));
-            if (settings.instantRechargeApproval !== undefined) config.settings.instantRechargeApproval = Boolean(settings.instantRechargeApproval);
-            if (settings.maintenanceMode !== undefined) config.settings.maintenanceMode = Boolean(settings.maintenanceMode);
-            if (settings.enableConfetti !== undefined) config.settings.enableConfetti = Boolean(settings.enableConfetti);
-            if (settings.soundEnabled !== undefined) config.settings.soundEnabled = Boolean(settings.soundEnabled);
+        const currentSettings = normalizePlatformSettings(currentConfig.settings);
+        const updateFields = {};
 
-            if (settings.bankDetails) {
-                if (settings.bankDetails.bankName !== undefined) config.settings.bankDetails.bankName = String(settings.bankDetails.bankName).trim();
-                if (settings.bankDetails.accountNumber !== undefined) config.settings.bankDetails.accountNumber = String(settings.bankDetails.accountNumber).trim();
-                if (settings.bankDetails.accountName !== undefined) config.settings.bankDetails.accountName = String(settings.bankDetails.accountName).trim();
+        const parseNonNegativeNumber = (value, fieldName) => {
+            if (value === null || value === '') {
+                throw new Error(`Invalid ${fieldName} value. Must be a non-negative number.`);
+            }
+            const num = Number(value);
+            if (!Number.isFinite(num) || num < 0) {
+                throw new Error(`Invalid ${fieldName} value. Must be a non-negative number.`);
+            }
+            return num;
+        };
+
+        if (settings && typeof settings === 'object') {
+            if (settings.currency !== undefined) {
+                const curr = String(settings.currency).trim();
+                if (!curr) {
+                    return res.status(400).json({ message: 'Currency symbol cannot be empty.' });
+                }
+                updateFields['settings.currency'] = curr;
+            }
+            if (settings.minRecharge !== undefined) {
+                updateFields['settings.minRecharge'] = parseNonNegativeNumber(settings.minRecharge, 'minRecharge');
+            }
+            if (settings.maxRecharge !== undefined) {
+                updateFields['settings.maxRecharge'] = parseNonNegativeNumber(settings.maxRecharge, 'maxRecharge');
+            }
+            if (settings.minWithdrawal !== undefined) {
+                updateFields['settings.minWithdrawal'] = parseNonNegativeNumber(settings.minWithdrawal, 'minWithdrawal');
+            }
+            if (settings.regBonus !== undefined) {
+                updateFields['settings.regBonus'] = parseNonNegativeNumber(settings.regBonus, 'regBonus');
+            }
+            if (settings.instantRechargeApproval !== undefined) {
+                updateFields['settings.instantRechargeApproval'] = Boolean(settings.instantRechargeApproval);
+            }
+            if (settings.maintenanceMode !== undefined) {
+                updateFields['settings.maintenanceMode'] = Boolean(settings.maintenanceMode);
+            }
+            if (settings.enableConfetti !== undefined) {
+                updateFields['settings.enableConfetti'] = Boolean(settings.enableConfetti);
+            }
+            if (settings.soundEnabled !== undefined) {
+                updateFields['settings.soundEnabled'] = Boolean(settings.soundEnabled);
+            }
+
+            if (settings.bankDetails && typeof settings.bankDetails === 'object') {
+                if (settings.bankDetails.bankName !== undefined) {
+                    updateFields['settings.bankDetails.bankName'] = String(settings.bankDetails.bankName).trim();
+                }
+                if (settings.bankDetails.accountNumber !== undefined) {
+                    updateFields['settings.bankDetails.accountNumber'] = String(settings.bankDetails.accountNumber).trim();
+                }
+                if (settings.bankDetails.accountName !== undefined) {
+                    updateFields['settings.bankDetails.accountName'] = String(settings.bankDetails.accountName).trim();
+                }
             }
         }
 
-        if (referralConfig) {
-            // Assign referral configs individually
-            if (referralConfig.available !== undefined) config.referralConfig.available = Boolean(referralConfig.available);
-            if (referralConfig.level1Percent !== undefined) config.referralConfig.level1Percent = Math.max(0, Number(referralConfig.level1Percent));
-            if (referralConfig.level2Percent !== undefined) config.referralConfig.level2Percent = Math.max(0, Number(referralConfig.level2Percent));
-            if (referralConfig.level3Percent !== undefined) config.referralConfig.level3Percent = Math.max(0, Number(referralConfig.level3Percent));
+        if (referralConfig && typeof referralConfig === 'object') {
+            if (referralConfig.available !== undefined) {
+                updateFields['referralConfig.available'] = Boolean(referralConfig.available);
+            }
+            if (referralConfig.level1Percent !== undefined) {
+                updateFields['referralConfig.level1Percent'] = parseNonNegativeNumber(referralConfig.level1Percent, 'level1Percent');
+            }
+            if (referralConfig.level2Percent !== undefined) {
+                updateFields['referralConfig.level2Percent'] = parseNonNegativeNumber(referralConfig.level2Percent, 'level2Percent');
+            }
+            if (referralConfig.level3Percent !== undefined) {
+                updateFields['referralConfig.level3Percent'] = parseNonNegativeNumber(referralConfig.level3Percent, 'level3Percent');
+            }
         }
 
-        // Keep standard validation hooks
-        ensureValidSpinState(config);
-        ensureValidSlotState(config);
-        ensureValidMysteryState(config);
+        const effectiveMinRecharge = updateFields['settings.minRecharge'] ?? currentSettings.minRecharge;
+        const effectiveMaxRecharge = updateFields['settings.maxRecharge'] ?? currentSettings.maxRecharge;
+        if (effectiveMaxRecharge < effectiveMinRecharge) {
+            return res.status(400).json({
+                message: 'maxRecharge must be greater than or equal to minRecharge.'
+            });
+        }
 
-        await config.save(); // The changes will now successfully persist to MongoDB
+        if (Object.keys(updateFields).length > 0) {
+            await PlatformConfig.findOneAndUpdate(
+                { singletonKey: 'GLOBAL_CONFIG' },
+                { $set: updateFields },
+                { new: true, runValidators: true }
+            );
+        }
 
         const state = await buildUserState(req.user);
         res.json({ state });
     } catch (err) {
-        res.status(500).json({ message: err.message });
+        const status = err.message && err.message.startsWith('Invalid ') ? 400 : 500;
+        res.status(status).json({ message: err.message });
     }
 });
 

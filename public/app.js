@@ -2009,6 +2009,62 @@ const AppController = (() => {
             syncAllViews();
         }
     };
+    const RECHARGE_PRESET_IDS = [
+        'recharge-preset-1000',
+        'recharge-preset-1500',
+        'recharge-preset-2000',
+        'recharge-preset-2500',
+        'recharge-preset-3000'
+    ];
+
+    const computeRechargePresets = (minAmt, maxAmt, count = 5) => {
+        const min = Math.max(0, Number(minAmt) || 0);
+        const max = Math.max(min, Number(maxAmt) || min);
+        if (min === max) return [min];
+
+        const span = max - min;
+        const roundStep = span >= 10000 ? 500 : (span >= 1000 ? 50 : (span >= 100 ? 10 : 1));
+        const values = [];
+
+        for (let i = 0; i < count; i++) {
+            let val;
+            if (i === 0) {
+                val = min;
+            } else if (i === count - 1) {
+                val = max;
+            } else {
+                const raw = min + (span * i) / (count - 1);
+                val = Math.round(raw / roundStep) * roundStep;
+                val = Math.min(max, Math.max(min, val));
+            }
+            if (!values.includes(val)) values.push(val);
+        }
+        return values;
+    };
+
+    const updateRechargePresetButtons = (state) => {
+        const curr = state.settings.currency || '₦';
+        const presets = computeRechargePresets(
+            state.settings.minRecharge,
+            state.settings.maxRecharge,
+            RECHARGE_PRESET_IDS.length
+        );
+
+        RECHARGE_PRESET_IDS.forEach((id, idx) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.removeAttribute('onclick');
+            if (idx < presets.length) {
+                const val = presets[idx];
+                el.classList.remove('hidden');
+                el.textContent = `${curr}${val.toLocaleString()}`;
+                el.onclick = () => selectRechargePreset(val);
+            } else {
+                el.classList.add('hidden');
+                el.onclick = null;
+            }
+        });
+    };
 
     const syncAllViews = () => {
         ensureSlotMachineDOM();
@@ -2040,11 +2096,7 @@ const AppController = (() => {
                 : 'CREATE ACCOUNT';
         }
 
-        const presetValues = [1000, 1500, 2000, 2500, 3000];
-        presetValues.forEach(v => {
-            const el = document.getElementById(`recharge-preset-${v}`);
-            if (el) el.textContent = `${curr}${v.toLocaleString()}`;
-        });
+        updateRechargePresetButtons(state);
 
         const rechargeCustomLbl = document.getElementById('recharge-custom-amount-label');
         if (rechargeCustomLbl) rechargeCustomLbl.textContent = `Custom Amount (${curr})`;
@@ -3638,10 +3690,8 @@ const AppController = (() => {
         const state = ApiClient.getState();
         const curr = state.settings.currency || '₦';
 
-        [1000, 1500, 2000, 2500, 3000].forEach(v => {
-            const el = document.getElementById(`recharge-preset-${v}`);
-            if (el) el.textContent = `${curr}${v.toLocaleString()}`;
-        });
+        updateRechargePresetButtons(state);
+
         const customLbl = document.getElementById('recharge-custom-amount-label');
         if (customLbl) customLbl.textContent = `Custom Amount (${curr})`;
         const amtInput = document.getElementById('recharge-amount-input');
@@ -3991,6 +4041,12 @@ const AppController = (() => {
                     accountName: document.getElementById('set-bank-holder')?.value.trim() || ''
                 }
             };
+
+            if (settings.maxRecharge < settings.minRecharge) {
+                showToast('Max recharge must be greater than or equal to min recharge.', 'error');
+                return;
+            }
+
             const referralConfig = {
                 available: Boolean(document.getElementById('set-ref-active')?.checked),
                 level1Percent: Math.max(0, parseNum('set-ref-lvl1', 0)),

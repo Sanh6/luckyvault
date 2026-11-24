@@ -1726,28 +1726,28 @@
                                     <label id="set-min-recharge-label"
                                         class="block text-xs font-semibold text-gray-400 mb-1.5">Min Recharge
                                         (₦)</label>
-                                    <input type="number" id="set-min-recharge"
+                                    <input type="number" id="set-min-recharge" min="0" step="any"
                                         class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-sm text-white font-mono focus:outline-none focus:border-royal-gold/50 shadow-inner">
                                 </div>
                                 <div>
                                     <label id="set-max-recharge-label"
                                         class="block text-xs font-semibold text-gray-400 mb-1.5">Max Recharge
                                         (₦)</label>
-                                    <input type="number" id="set-max-recharge"
+                                    <input type="number" id="set-max-recharge" min="0" step="any"
                                         class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-sm text-white font-mono focus:outline-none focus:border-royal-gold/50 shadow-inner">
                                 </div>
                             </div>
                             <div>
                                 <label id="set-min-withdrawal-label"
                                     class="block text-xs font-semibold text-gray-400 mb-1.5">Min Withdrawal (₦)</label>
-                                <input type="number" id="set-min-withdrawal"
+                                <input type="number" id="set-min-withdrawal" min="0" step="any"
                                     class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-sm text-white font-mono focus:outline-none focus:border-royal-gold/50 shadow-inner">
                             </div>
                             <div>
                                 <label id="set-reg-bonus-label"
                                     class="block text-xs font-semibold text-gray-400 mb-1.5">Registration Bonus
                                     (₦)</label>
-                                <input type="number" id="set-reg-bonus"
+                                <input type="number" id="set-reg-bonus" min="0" step="any"
                                     class="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-white/10 text-sm text-white font-mono focus:outline-none focus:border-royal-gold/50 shadow-inner">
                             </div>
 
@@ -1835,7 +1835,7 @@
                 </div>
 
                 <div class="flex justify-end">
-                    <button onclick="AppController.saveAppSettings()"
+                    <button type="button" onclick="AppController.saveAppSettings()"
                         class="w-full sm:w-auto px-8 py-3 rounded-xl btn-gold-gradient text-sm font-extrabold uppercase tracking-wider">
                         Save All Settings
                     </button>
@@ -1870,22 +1870,22 @@
 
             <div class="space-y-4">
                 <div class="grid grid-cols-3 gap-2">
-                    <button onclick="AppController.selectRechargePreset(1000)" id="recharge-preset-1000"
+                    <button type="button" id="recharge-preset-1000"
                         class="py-2 rounded-xl bg-black/60 border border-white/10 text-xs font-bold text-white hover:border-royal-gold/50 transition shadow-inner">₦1,000</button>
-                    <button onclick="AppController.selectRechargePreset(1500)" id="recharge-preset-1500"
+                    <button type="button" id="recharge-preset-1500"
                         class="py-2 rounded-xl bg-black/60 border border-white/10 text-xs font-bold text-white hover:border-royal-gold/50 transition shadow-inner">₦1,500</button>
-                    <button onclick="AppController.selectRechargePreset(2000)" id="recharge-preset-2000"
+                    <button type="button" id="recharge-preset-2000"
                         class="py-2 rounded-xl bg-black/60 border border-white/10 text-xs font-bold text-white hover:border-royal-gold/50 transition shadow-inner">₦2,000</button>
-                    <button onclick="AppController.selectRechargePreset(2500)" id="recharge-preset-2500"
+                    <button type="button" id="recharge-preset-2500"
                         class="py-2 rounded-xl bg-black/60 border border-white/10 text-xs font-bold text-white hover:border-royal-gold/50 transition shadow-inner">₦2,500</button>
-                    <button onclick="AppController.selectRechargePreset(3000)" id="recharge-preset-3000"
+                    <button type="button" id="recharge-preset-3000"
                         class="py-2 rounded-xl bg-black/60 border border-white/10 text-xs font-bold text-white hover:border-royal-gold/50 transition shadow-inner">₦3,000</button>
                 </div>
 
                 <div>
                     <label id="recharge-custom-amount-label"
                         class="block text-xs font-semibold text-gray-400 mb-1.5">Custom Amount (₦)</label>
-                    <input type="number" id="recharge-amount-input"
+                    <input type="number" id="recharge-amount-input" min="0" step="any"
                         class="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/10 text-sm text-white font-mono focus:outline-none focus:border-royal-gold/50 shadow-inner">
                 </div>
 
@@ -1913,7 +1913,7 @@
                         class="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/10 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-royal-gold/50 shadow-inner">
                 </div>
 
-                <button onclick="AppController.confirmRecharge()"
+                <button type="button" onclick="AppController.confirmRecharge()"
                     class="w-full py-3.5 rounded-xl btn-gold-gradient mt-2 flex items-center justify-center gap-2">
                     <i class="fa-solid fa-credit-card"></i>
                     PROCEED TO PAYMENT
@@ -1939,7 +1939,8 @@
                         class="fa-solid fa-money-bill-transfer text-royal-pink text-xl drop-shadow-[0_0_8px_rgba(255,0,127,0.8)]"></i>
                 </div>
                 <h2 class="font-display font-extrabold text-xl text-white">Withdraw Funds</h2>
-                <p class="text-xs text-gray-400 mt-1">Minimum withdrawal: <span id="withdraw-min-display">₦500.00</span>
+                <p class="text-xs text-gray-400 mt-1">Minimum withdrawal: <span
+                        id="withdraw-min-display">₦1,000.00</span>
                 </p>
             </div>
 
