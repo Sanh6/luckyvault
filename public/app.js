@@ -2301,17 +2301,42 @@ const AppController = (() => {
             renderAdminPortal();
         }
 
-        // Admin Settings panel: populate referral configurations only when admin has no unsaved edits
-        if (state.referralConfig && !isAdminSettingsDirty) {
+        // Admin Settings panel: populate ALL fields from server state only when admin has no unsaved edits
+        if (!isAdminSettingsDirty) {
             const setVal = (id, val) => {
                 const el = document.getElementById(id);
-                if (el && document.activeElement !== el) el.value = val;
+                if (el && document.activeElement !== el && val !== undefined && val !== null) {
+                    el.value = val;
+                }
             };
-            setVal('set-ref-lvl1', state.referralConfig.level1Percent);
-            setVal('set-ref-lvl2', state.referralConfig.level2Percent);
-            setVal('set-ref-lvl3', state.referralConfig.level3Percent);
-            const refCheck = document.getElementById('set-ref-active');
-            if (refCheck) refCheck.checked = Boolean(state.referralConfig.available);
+            const setChecked = (id, val) => {
+                const el = document.getElementById(id);
+                if (el && val !== undefined) el.checked = Boolean(val);
+            };
+
+            if (state.settings) {
+                setVal('set-currency', state.settings.currency);
+                setVal('set-min-recharge', state.settings.minRecharge);
+                setVal('set-max-recharge', state.settings.maxRecharge);
+                setVal('set-min-withdrawal', state.settings.minWithdrawal);
+                setVal('set-reg-bonus', state.settings.regBonus);
+                setChecked('set-maintenance', state.settings.maintenanceMode);
+                setChecked('set-confetti', state.settings.enableConfetti);
+                setChecked('set-instant-recharge', state.settings.instantRechargeApproval);
+
+                if (state.settings.bankDetails) {
+                    setVal('set-bank-name', state.settings.bankDetails.bankName);
+                    setVal('set-bank-account', state.settings.bankDetails.accountNumber);
+                    setVal('set-bank-holder', state.settings.bankDetails.accountName);
+                }
+            }
+
+            if (state.referralConfig) {
+                setVal('set-ref-lvl1', state.referralConfig.level1Percent);
+                setVal('set-ref-lvl2', state.referralConfig.level2Percent);
+                setVal('set-ref-lvl3', state.referralConfig.level3Percent);
+                setChecked('set-ref-active', state.referralConfig.available);
+            }
         }
     };
     let countdownInterval = null;
