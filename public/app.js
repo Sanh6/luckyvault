@@ -3018,10 +3018,12 @@ const AppController = (() => {
                         ${statusBadge}
                     </td>
                     <td class="py-3.5 px-4 text-xs text-stone-400">${tx.time}</td>
-                    <td class="py-3.5 px-4 text-right">
-                        ${(isPending || isRejected)
+                  <td class="py-3.5 px-4 text-right">
+                        ${isPending
                     ? `<button onclick="AppController.adminApproveRecharge('${tx.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold">Approve &amp; Credit</button>`
-                    : `<span class="text-xs text-stone-500">Verified</span>`}
+                    : isRejected
+                        ? `<span class="text-xs text-stone-500">Expired</span>`
+                        : `<span class="text-xs text-stone-500">Verified</span>`}
                     </td>
                 </tr>
             `;

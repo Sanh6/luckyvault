@@ -1998,7 +1998,6 @@ app.post('/api/games/mystery-box/open', requireAuth, async (req, res) => {
         res.status(500).json({ message: 'Mystery Box request failed. Please try again.' });
     }
 });
-
 // ====================================================================
 // 6. PROTECTED ADMIN PORTAL ENDPOINTS
 // ====================================================================
@@ -2198,6 +2197,9 @@ app.post('/api/admin/recharges/:txId/approve', requireAuth, requireAdmin, async 
         }
         if (txDoc.status === 'Completed' && txDoc.balanceCredited) {
             return res.status(400).json({ message: 'This recharge has already been credited.' });
+        }
+        if (txDoc.status === 'Rejected') {
+            return res.status(400).json({ message: 'Expired recharge transactions cannot be manually approved.' });
         }
 
         const creditedTx = await creditRechargeTransaction(txRef);
