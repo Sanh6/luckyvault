@@ -2065,7 +2065,6 @@ const AppController = (() => {
             }
         });
     };
-
     const syncAllViews = () => {
         ensureSlotMachineDOM();
         ensureInvestmentDOM();
@@ -2323,12 +2322,6 @@ const AppController = (() => {
                 setChecked('set-maintenance', state.settings.maintenanceMode);
                 setChecked('set-confetti', state.settings.enableConfetti);
                 setChecked('set-instant-recharge', state.settings.instantRechargeApproval);
-
-                if (state.settings.bankDetails) {
-                    setVal('set-bank-name', state.settings.bankDetails.bankName);
-                    setVal('set-bank-account', state.settings.bankDetails.accountNumber);
-                    setVal('set-bank-holder', state.settings.bankDetails.accountName);
-                }
             }
 
             if (state.referralConfig) {
@@ -2674,11 +2667,6 @@ const AppController = (() => {
             setVal('set-max-recharge', state.settings.maxRecharge);
             setVal('set-min-withdrawal', state.settings.minWithdrawal ?? 1000);
             setVal('set-reg-bonus', state.settings.regBonus);
-
-            const bank = state.settings.bankDetails || {};
-            setVal('set-bank-name', bank.bankName || '');
-            setVal('set-bank-account', bank.accountNumber || '');
-            setVal('set-bank-holder', bank.accountName || '');
 
             const maintCheck = document.getElementById('set-maintenance');
             if (maintCheck) maintCheck.checked = Boolean(state.settings.maintenanceMode);
@@ -4059,12 +4047,7 @@ const AppController = (() => {
                 regBonus: Math.max(0, parseNum('set-reg-bonus', curState.regBonus ?? 0)),
                 instantRechargeApproval: Boolean(document.getElementById('set-instant-recharge')?.checked),
                 maintenanceMode: Boolean(document.getElementById('set-maintenance')?.checked),
-                enableConfetti: Boolean(document.getElementById('set-confetti')?.checked),
-                bankDetails: {
-                    bankName: document.getElementById('set-bank-name')?.value.trim() || '',
-                    accountNumber: document.getElementById('set-bank-account')?.value.trim() || '',
-                    accountName: document.getElementById('set-bank-holder')?.value.trim() || ''
-                }
+                enableConfetti: Boolean(document.getElementById('set-confetti')?.checked)
             };
 
             if (settings.maxRecharge < settings.minRecharge) {
