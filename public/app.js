@@ -98,7 +98,7 @@ const ApiClient = (() => {
         settings: {
             currency: '₦',
             minRecharge: 1000,
-            maxRecharge: 3000,
+            maxRecharge: 500000,
             minWithdrawal: 1000,
             regBonus: 0,
             instantRechargeApproval: false,
@@ -4054,7 +4054,7 @@ const AppController = (() => {
             const settings = {
                 currency: document.getElementById('set-currency')?.value.trim() || curState.currency || '₦',
                 minRecharge: Math.max(0, parseNum('set-min-recharge', curState.minRecharge ?? 1000)),
-                maxRecharge: Math.max(0, parseNum('set-max-recharge', curState.maxRecharge ?? 3000)),
+                maxRecharge: Math.max(0, parseNum('set-max-recharge', curState.maxRecharge ?? 500000)),
                 minWithdrawal: Math.max(0, parseNum('set-min-withdrawal', curState.minWithdrawal ?? 1000)),
                 regBonus: Math.max(0, parseNum('set-reg-bonus', curState.regBonus ?? 0)),
                 instantRechargeApproval: Boolean(document.getElementById('set-instant-recharge')?.checked),

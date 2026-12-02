@@ -146,7 +146,7 @@ const PlatformConfigSchema = new mongoose.Schema({
     settings: {
         currency: { type: String, default: '₦' },
         minRecharge: { type: Number, default: 1000 },
-        maxRecharge: { type: Number, default: 3000 },
+        maxRecharge: { type: Number, default: 500000 },
         minWithdrawal: { type: Number, default: 1000 },
         regBonus: { type: Number, default: 0 },
         instantRechargeApproval: { type: Boolean, default: false },
@@ -568,7 +568,7 @@ async function initializePlatform() {
             settings: {
                 currency: '₦',
                 minRecharge: 1000,
-                maxRecharge: 3000,
+                maxRecharge: 500000,
                 minWithdrawal: 1000,
                 regBonus: 0,
                 instantRechargeApproval: false,
@@ -596,7 +596,7 @@ async function initializePlatform() {
             config.settings = {
                 currency: '₦',
                 minRecharge: 1000,
-                maxRecharge: 3000,
+                maxRecharge: 500000,
                 minWithdrawal: 1000,
                 regBonus: 0,
                 instantRechargeApproval: false,
@@ -618,7 +618,7 @@ async function initializePlatform() {
                 settingsUpdated = true;
             }
             if (config.settings.maxRecharge === undefined || config.settings.maxRecharge === null || !Number.isFinite(Number(config.settings.maxRecharge))) {
-                config.settings.maxRecharge = 3000;
+                config.settings.maxRecharge = 500000;
                 settingsUpdated = true;
             }
             if (config.settings.minWithdrawal === undefined || config.settings.minWithdrawal === null || !Number.isFinite(Number(config.settings.minWithdrawal))) {
@@ -856,7 +856,7 @@ function normalizePlatformSettings(rawSettings = {}) {
     return {
         currency: (s.currency !== undefined && s.currency !== null && String(s.currency).trim() !== '') ? String(s.currency).trim() : '₦',
         minRecharge: finiteOrDefault(s.minRecharge, 1000),
-        maxRecharge: finiteOrDefault(s.maxRecharge, 3000),
+        maxRecharge: finiteOrDefault(s.maxRecharge, 500000),
         minWithdrawal: finiteOrDefault(s.minWithdrawal, 1000),
         regBonus: finiteOrDefault(s.regBonus, 0),
         instantRechargeApproval: Boolean(s.instantRechargeApproval ?? false),
@@ -1061,7 +1061,6 @@ async function buildUserState(userDoc) {
         }))
     };
 }
-
 // ====================================================================
 // 5. REST API ROUTES
 // ====================================================================
