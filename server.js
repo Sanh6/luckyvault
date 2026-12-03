@@ -2350,6 +2350,14 @@ app.patch('/api/admin/prizes/:txId/status', requireAuth, requireAdmin, async (re
 
 app.put('/api/admin/settings', requireAuth, requireAdmin, async (req, res) => {
     try {
+        console.log('⚠️ [SETTINGS UPDATE]', {
+            by: req.user.email,
+            ip: req.ip,
+            minRecharge: req.body?.settings?.minRecharge,
+            maxRecharge: req.body?.settings?.maxRecharge,
+            time: new Date().toISOString()
+        });
+
         const { settings, referralConfig } = req.body;
         const currentConfig = await PlatformConfig.findOne({ singletonKey: 'GLOBAL_CONFIG' }).lean({ defaults: true });
         if (!currentConfig) {
